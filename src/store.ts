@@ -1,17 +1,21 @@
 import { randomUUID } from 'expo-crypto';
-import { openDatabaseAsync } from 'expo-sqlite';
 import { create } from 'zustand';
-import { commit, load, migrate, replaceAll, type Db, type Op } from '@/db/database';
+import { commit, load, replaceAll, type Db, type Op } from '@/db/database';
+import { eraseUnreadable, KeyLostError, open } from '@/db/open';
 import { setting } from '@/lib/calc';
 import { formatCompact, formatMoney, type CurrencyCode } from '@/lib/money';
 import { showError } from '@/lib/dialogs';
+import { clearExports } from '@/lib/files';
 import type { Data } from '@/lib/types';
 
 type State = {
   status: 'loading' | 'ready' | 'failed';
   error: string;
+  /** The stored data can never be opened again, so starting over is the only way on. */
+  keyLost: boolean;
   data: Data;
   start(): Promise<void>;
+  startOver(): Promise<void>;
   /** Saves to disk first, then updates the screen. Returns false if it failed. */
   save(...ops: Op[]): Promise<boolean>;
   restore(data: Data): Promise<void>;
@@ -43,16 +47,25 @@ function applyOps(data: Data, ops: Op[]): Data {
 export const useStore = create<State>((set, get) => ({
   status: 'loading',
   error: '',
+  keyLost: false,
   data: empty,
   async start() {
     try {
       set({ status: 'loading' });
-      db ??= (await openDatabaseAsync('niko.db')) as unknown as Db;
-      await migrate(db);
+      db ??= await open();
+      clearExports();
       set({ data: await load(db), status: 'ready' });
     } catch (e) {
-      set({ status: 'failed', error: e instanceof Error ? e.message : String(e) });
+      set({ status: 'failed', keyLost: e instanceof KeyLostError, error: e instanceof Error ? e.message : String(e) });
     }
+  },
+  async startOver() {
+    try {
+      await eraseUnreadable();
+    } catch (e) {
+      return showError('NiKo could not start again', e);
+    }
+    await get().start();
   },
   async save(...ops) {
     try {
@@ -64,7 +77,9 @@ export const useStore = create<State>((set, get) => ({
       return false;
     }
   },
-  async restore(data) {
+  async restore(backup) {
+    // A backup must not switch this phone's app lock on or off.
+    const data: Data = { ...backup, settings: [...backup.settings.filter((s) => s.id !== 'lock'), ...get().data.settings.filter((s) => s.id === 'lock')] };
     await enqueue(() => replaceAll(db, data));
     set({ data });
   },

@@ -1,6 +1,7 @@
 import * as Auth from 'expo-local-authentication';
+import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { setting } from '@/lib/calc';
 import { useStore } from '@/store';
@@ -31,13 +32,23 @@ export function Lock({ children }: { children: ReactNode }) {
     } finally { asking.current = false; }
   }, []);
 
-  useEffect(() => { if (locked) ask(); }, [locked, ask]);
+  useEffect(() => {
+    if (!locked) return;
+    Keyboard.dismiss(); // typing must not reach a form under the cover
+    ask();
+  }, [locked, ask]);
+  useEffect(() => {
+    // Android takes the app switcher picture before the cover can be drawn.
+    if (Platform.OS !== 'android') return;
+    (enabled ? preventScreenCaptureAsync('lock') : allowScreenCaptureAsync('lock')).catch(() => undefined);
+  }, [enabled]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       setCovered(enabled && state !== 'active'); // hides balances in the app switcher
       if (state === 'background') leftAt.current ??= Date.now();
       if (state === 'active') {
-        if (enabled && leftAt.current && Date.now() - leftAt.current > GRACE_MS) setLocked(true);
+        const away = leftAt.current === null ? 0 : Date.now() - leftAt.current;
+        if (enabled && (away > GRACE_MS || away < 0)) setLocked(true); // negative: the clock was turned back
         leftAt.current = null;
       }
     });

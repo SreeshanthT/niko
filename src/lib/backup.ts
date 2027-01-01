@@ -26,7 +26,8 @@ export function readBackup(text: string): { data: Data; savedAt: string } {
         const number = INTEGER.has(col) && !(t === 'settings');
         const empty = v === null && (NULLABLE.has(col) || NULLABLE.has(`${t}.${col}`));
         const ok = empty || (number ? Number.isSafeInteger(v) : typeof v === 'string');
-        if (!ok || (col === 'day' && !isDay(v))) throw new Error(`The backup is damaged: bad ${col} in ${t}.`);
+        const date = v === null || (col === 'day' || col === 'targetDay' ? isDay(v) : col === 'month' ? isDay(`${v}-01`) : col === 'valuedAt' ? !Number.isNaN(Date.parse(String(v))) : true);
+        if (!ok || !date) throw new Error(`The backup is damaged: bad ${col} in ${t}.`);
         clean[col] = v;
       }
       return clean;

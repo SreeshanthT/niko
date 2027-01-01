@@ -13,36 +13,77 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+# Actions are pinned to exact commits, so a moved tag cannot change what runs here.
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: Check dependencies for known vulnerabilities
+        run: npm run audit
       - run: npm run typecheck
       - run: npm test
       - run: npx expo export --platform ios --output-dir /tmp/ios
 
+  # Published only after the same code has passed on an emulated phone.
   android:
-    needs: test
+    needs: [test, android-device-test]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: package-lock.json }
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npx expo prebuild --platform android --no-install
       - name: Build a test APK for phones
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
       - run: mv android/app/build/outputs/apk/release/app-release.apk NiKo.apk
-      - uses: actions/upload-artifact@v4
+      - run: sha256sum NiKo.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: NiKo-android
           path: NiKo.apk
           if-no-files-found: error
+
+  # Runs the real app on an emulated phone: start, upgrade from 1.0, encryption, backup.
+  android-device-test:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --ignore-scripts
+      - run: npx expo prebuild --platform android --no-install
+      - working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Start an emulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image="system-images;android-34;google_apis;x86_64"
+          (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
+          echo "hw.keyboard=yes" >> "${ANDROID_AVD_HOME:-$HOME/.android/avd}/phone.avd/config.ini" || true
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+      - run: node scripts/make-old-database.mjs old.db
+      - run: python3 scripts/device-test.py android/app/build/outputs/apk/release/app-release.apk old.db
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: device-test-screens, path: screens, if-no-files-found: ignore }

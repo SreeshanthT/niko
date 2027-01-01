@@ -56,3 +56,14 @@ export const replaceAll = (db: Db, data: Data): Promise<void> =>
     for (const t of [...TABLES].reverse()) await db.runAsync(`DELETE FROM ${t}`, []);
     for (const t of TABLES) await apply(db, (data[t] as Row<TableName>[]).map((row) => ({ put: t, row }) as Op));
   });
+
+/** Copies everything from an older database, unless the new one is already in use. */
+export async function importInto(target: Db, old: Db): Promise<void> {
+  const current = await load(target);
+  if (current.accounts.length || current.investments.length || current.plans.length) return;
+  await migrate(old);
+  const data = await load(old);
+  await replaceAll(target, data);
+  const copy = await load(target);
+  for (const t of TABLES) if (copy[t].length !== data[t].length) throw new Error('Your data could not be moved to encrypted storage. Nothing was deleted.');
+}

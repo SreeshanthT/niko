@@ -1,6 +1,6 @@
 # NiKo (നികോ)
 
-Budget, accounts, investments, emergency fund and planned purchases in one app for Android and iOS. Everything is stored on the phone: no sign-up, no server.
+Budget, accounts, investments, emergency fund and planned purchases in one app for Android and iOS. Everything is stored on the phone: no sign-up, no server, and on Android no internet permission.
 
 The name joins *nidhi* (treasure) and *kosham* (treasury).
 
@@ -24,7 +24,7 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with the phone's camera (iPhone) or with Expo Go (Android). The phone and computer must be on the same Wi-Fi. Data in Expo Go is separate from an installed NiKo.
+Scan the QR code with the phone's camera (iPhone) or with Expo Go (Android). The phone and computer must be on the same Wi-Fi. Data in Expo Go is separate from an installed NiKo and is **not encrypted**, so use made-up figures there.
 
 ## Develop
 
@@ -44,6 +44,12 @@ npm run web         # quick look in a browser
 | `src/db` | SQLite schema and migrations |
 
 To change the database, add a migration at the end of `MIGRATIONS` in `src/db/schema.ts`. Never edit one that has shipped.
+
+`npx expo run:android` needs the internet permission to reach your computer. Remove it from `blockedPermissions` in `app.json` while you use that command.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for what is protected, what is not, and how to report a problem.
 
 ## Store builds
 

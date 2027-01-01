@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { commit, load, migrate, replaceAll, type Db } from '@/db/database';
+import { commit, importInto, load, migrate, replaceAll, type Db } from '@/db/database';
 import { DEFAULT_CATEGORIES } from '@/db/schema';
 import { makeBackup, makeCsv, readBackup } from '@/lib/backup';
+import { isSealed, seal, unseal } from '@/lib/encrypt';
 import * as calc from '@/lib/calc';
 import { addDays, addMonths, dayLabel, daysInMonth, isDay } from '@/lib/dates';
 import { formatCompact, formatMoney, parseMoney, toInput } from '@/lib/money';
@@ -208,4 +210,31 @@ describe('database', () => {
       expect(() => readBackup(bad)).toThrow();
     }
   });
+  test('moving to encrypted storage copies once and never overwrites', async () => {
+    const [old, target] = [nodeDb(), nodeDb()];
+    await migrate(old);
+    await migrate(target);
+    await commit(old, [{ put: 'accounts', row: acc('sbi', 'bank', 10) }, { put: 'transactions', row: tx('expense', 5, NOW) }]);
+    await importInto(target, old);
+    expect(await load(target)).toEqual(await load(old));
+    await commit(target, [{ put: 'accounts', row: acc('new', 'bank', 1) }]);
+    await importInto(target, old);
+    expect((await load(target)).accounts).toHaveLength(2);
+  });
 });
+
+test('encrypted backup opens only with its password and detects changes', async () => {
+  const random = (n: number) => new Uint8Array(randomBytes(n));
+  const text = makeBackup(base());
+  const file = await seal(text, 'നികോ treasure chest', random);
+  expect(isSealed(file)).toBe(true);
+  expect(isSealed(text)).toBe(false);
+  expect(file).not.toContain('sbi');
+  expect(await unseal(file, 'നികോ treasure chest')).toBe(text);
+  await expect(unseal(file, 'wrong password')).rejects.toThrow('Wrong password');
+  const f = JSON.parse(file);
+  f.data = (f.data[0] === '0' ? '1' : '0') + f.data.slice(1);
+  await expect(unseal(JSON.stringify(f), 'നികോ treasure chest')).rejects.toThrow('Wrong password');
+  await expect(unseal(JSON.stringify({ ...f, salt: 'zz' }), 'x')).rejects.toThrow('damaged');
+  expect(await seal(text, 'നികോ treasure chest', random)).not.toBe(file);
+}, 30000);

@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Lock } from '@/components/Lock';
 import { Button, T } from '@/components/ui';
+import { confirm } from '@/lib/dialogs';
 import { useStore } from '@/store';
 import { useColors } from '@/theme';
 
@@ -16,7 +17,7 @@ SplashScreen.preventAutoHideAsync();
 export default function Root() {
   const c = useColors();
   const [fontsLoaded, fontError] = useFonts({ AnekMalayalam_400Regular, AnekMalayalam_500Medium, AnekMalayalam_600SemiBold, AnekMalayalam_700Bold });
-  const { status, error, start } = useStore();
+  const { status, error, keyLost, start, startOver } = useStore();
   const ready = (fontsLoaded || !!fontError) && status !== 'loading';
   useEffect(() => { start(); }, [start]);
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
@@ -27,7 +28,8 @@ export default function Root() {
       <View style={{ flex: 1, backgroundColor: c.ground, justifyContent: 'center', padding: 28, gap: 12 }}>
         <T v="title">NiKo could not open your data</T>
         <T color={c.soft}>{error}</T>
-        <Button label="Try again" onPress={start} />
+        {keyLost ? <Button label="Erase and start again" onPress={async () => { if (await confirm('Erase the unreadable data?', 'This cannot be undone. Restore your last backup afterwards, from Settings.', 'Erase')) await startOver(); }} />
+          : <Button label="Try again" onPress={start} />}
       </View>
     );
   }
@@ -45,6 +47,7 @@ export default function Root() {
         <Stack.Screen name="emergency" options={modal} />
         <Stack.Screen name="plan-form" options={modal} />
         <Stack.Screen name="item-form" options={modal} />
+        <Stack.Screen name="backup" options={modal} />
       </Stack>
     </Lock>
   );

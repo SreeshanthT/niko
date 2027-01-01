@@ -7,9 +7,9 @@ NiKo (നികോ) takes its name from *nidhi*, treasure, and *kosham*, treasur
 | Decision | Choice | Why |
 | --- | --- | --- |
 | Framework | React Native with Expo and TypeScript | One codebase for Android and iOS, and iPhone testing without a Mac |
-| Storage | SQLite on the phone, no server | Works offline, has no running cost, and financial data stays with its owner |
+| Storage | Encrypted SQLite on the phone, no server | Works offline, has no running cost, and financial data stays with its owner |
 | Amounts | Whole paise, never decimals | No rounding errors |
-| Backup | A file the user keeps, plus CSV export | Protects against a lost phone until sync exists |
+| Backup | A password-protected file the user keeps, plus CSV export | Protects against a lost phone until sync exists |
 | Bank links | None. Entries are typed in | Reading bank data in India needs a licensed Account Aggregator partner |
 
 ## What version 1 does
@@ -42,7 +42,7 @@ These rules live in `src/lib/calc.ts` and are tested in `src/__tests__/core.test
 ## Next
 
 1. Repeating entries: salary, rent, EMI, SIP, with reminders
-2. Encrypted backup, then automatic backup to Google Drive or iCloud
+2. Automatic encrypted backup to Google Drive or iCloud
 3. Charts: spending by month, net worth over time
 4. Malayalam interface
 5. Budget month that starts on salary day
