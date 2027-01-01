@@ -66,22 +66,25 @@ jobs:
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
-      - run: npm ci --ignore-scripts
-      - run: npx expo prebuild --platform android --no-install
-      - working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - name: Start an emulated phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # Both tools must agree on where virtual phones live.
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           image="system-images;android-34;google_apis;x86_64"
           (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
-          echo "hw.keyboard=yes" >> "${ANDROID_AVD_HOME:-$HOME/.android/avd}/phone.avd/config.ini" || true
+          echo "hw.keyboard=yes" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device
-          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          if ! timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'; then
+            echo "::error title=Emulator::$(tail -15 emulator.log | tr '\n' ' ')"; exit 1
+          fi
+      - run: npm ci --ignore-scripts
+      - run: npx expo prebuild --platform android --no-install
+      - working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - run: node scripts/make-old-database.mjs old.db
       - run: python3 scripts/device-test.py android/app/build/outputs/apk/release/app-release.apk old.db
       - if: always()
