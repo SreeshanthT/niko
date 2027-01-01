@@ -58,7 +58,8 @@ def shot(name):
 
 
 def launch():
-    adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity')
+    # Not -W: it can wait for ever on a loaded emulator. What is on screen decides instead.
+    adb('shell', 'am', 'start', '-n', f'{APP}/.MainActivity')
 
 
 def files():
@@ -87,7 +88,10 @@ def main():
 
     adb('shell', 'am', 'force-stop', APP)
     launch(); wait('₹76,542', 60)
-    notes.append('opens again after a restart')
+    for _ in range(10):
+        adb('shell', 'am', 'force-stop', APP)
+        launch(); wait('₹76,542', 60)
+    notes.append('opens again after 11 restarts')
 
     tap('Add an entry', exact=True); wait('Add entry')
     adb('shell', 'input', 'text', '42')
@@ -144,7 +148,7 @@ try:
 except Exception as e:
     try:
         shot('failed')
-        log = [l for l in adb('logcat', '-d', '*:E').splitlines() if re.search('ReactNative|AndroidRuntime|expo|niko', l)][-12:]
+        log = [l for l in adb('logcat', '-d', '*:E').splitlines() if re.search('ReactNative|AndroidRuntime|expo|niko|ANR', l) and 'jdwp' not in l and 'FrameTracker' not in l][-12:]
     except Exception:
         log = []
     print('::error title=Device test::' + f'{e} | passed so far: {notes} | {log}'.replace('\n', ' ')[:3500])
