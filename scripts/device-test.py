@@ -46,7 +46,7 @@ def wait(text, seconds=40, exact=False):
 
 
 def tap(text, exact=False, kind=''):
-    hits = [n for n in wait(text) if says(n, text, exact) and kind in n.get('class')]
+    hits = [n for n in wait(text, exact=exact) if says(n, text, exact) and kind in n.get('class')]
     assert hits, f'nothing to tap for "{text}"'
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', hits[-1].get('bounds')))
     adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
@@ -120,7 +120,7 @@ def main():
     time.sleep(3)
     if not [n for n in nodes() if says(n, 'made.niko')]:
         tap('Show roots', exact=True); tap('Downloads', exact=True)
-    shot('5-picker'); tap('made.niko'); wait('Backup password')
+    shot('5-picker'); tap('made.niko', exact=True); wait('Backup password')
     tap('Backup password', exact=True, kind='EditText'); adb('shell', 'input', 'text', 'not-the-password')
     tap('Restore', exact=True); wait('Wrong password'); tap('OK')
     tap('Backup password', exact=True, kind='EditText')
