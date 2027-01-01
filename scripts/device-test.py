@@ -28,10 +28,15 @@ def words(n):
     return n.get('text') or n.get('content-desc') or ''
 
 
+def says(n, text, exact=False):
+    found = (n.get('text', ''), n.get('content-desc', ''))
+    return text in found if exact else any(text in f for f in found)
+
+
 def wait(text, seconds=40):
     end = time.time() + seconds
     while time.time() < end:
-        hits = [n for n in nodes() if text in words(n)]
+        hits = [n for n in nodes() if says(n, text)]
         if hits:
             return hits
         time.sleep(1)
@@ -39,7 +44,8 @@ def wait(text, seconds=40):
 
 
 def tap(text, exact=False, kind=''):
-    hits = [n for n in wait(text) if (not exact or words(n) == text) and kind in n.get('class')]
+    hits = [n for n in wait(text) if says(n, text, exact) and kind in n.get('class')]
+    assert hits, f'nothing to tap for "{text}"'
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', hits[-1].get('bounds')))
     adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(1.2)
@@ -90,7 +96,7 @@ def main():
     tap('Settings', exact=True); tap('Back up', exact=True); wait('Password again')
     tap('Password', exact=True, kind='EditText'); adb('shell', 'input', 'text', 'coconut-lamp-river')
     tap('Password again', exact=True, kind='EditText'); adb('shell', 'input', 'text', 'coconut-lamp-river')
-    shot('3-backup'); tap('Back up', exact=True, kind='Button')
+    shot('3-backup'); tap('Back up', exact=True)
     began, saved = time.time(), ''
     while time.time() - began < 150 and '"data"' not in saved:
         saved = adb('shell', f'cat {DATA}/cache/exports/*.json', check=False); time.sleep(0.5)
