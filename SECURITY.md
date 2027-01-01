@@ -3,7 +3,7 @@
 ## What protects your data
 
 - **Database**: encrypted with SQLCipher (AES-256). The random key is kept in the Android Keystore or iOS Keychain.
-- **Backups**: encrypted with your password using scrypt and AES-256-GCM. A changed file is refused. You can choose to skip the password; the file is then readable by anyone.
+- **Backups**: encrypted with your password by SQLCipher (PBKDF2-HMAC-SHA512 with 256,000 rounds, then AES-256). A changed file is refused. You can choose to skip the password; the file is then readable by anyone.
 - **App lock**: fingerprint, face or passcode, asked again after 30 seconds away. The app switcher shows a cover, and Android also blocks screenshots while the lock is on.
 - **Network**: NiKo has no server and no tracking. The Android app does not ask for internet access, so it cannot send data anywhere by itself.
 - **Android cloud backup** is off, so an unprotected copy is not uploaded.

@@ -18,13 +18,16 @@ export class KeyLostError extends Error {
 }
 
 const asDb = (db: SQLiteDatabase) => db as unknown as Db;
-const onDisk = (name: string) => {
+/** Where SQLite keeps a database. Not available in the browser preview. */
+export const databaseFile = (name: string) => {
   const dir = String(defaultDatabaseDirectory);
-  return new File(dir.startsWith('file:') ? dir : `file://${dir}`, name).exists;
+  return new File(dir.startsWith('file:') ? dir : `file://${dir}`, name);
 };
+const onDisk = (name: string) => databaseFile(name).exists;
 
 /** False in Expo Go, whose SQLite silently ignores keys. */
-async function canEncrypt(): Promise<boolean> {
+export async function canEncrypt(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
   const probe = await openDatabaseAsync(':memory:');
   try {
     return !!(await probe.getFirstAsync('PRAGMA cipher_version'));
@@ -47,7 +50,7 @@ async function readKey(): Promise<string> {
  * across once and the old file is deleted.
  */
 export async function open(): Promise<Db> {
-  if (Platform.OS === 'web' || !(await canEncrypt())) {
+  if (!(await canEncrypt())) {
     const db = asDb(await openDatabaseAsync(PLAIN));
     await migrate(db);
     return db;

@@ -6,8 +6,6 @@
     "@expo-google-fonts/anek-malayalam": "^0.4.1",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/vector-icons": "^15.1.1",
-    "@noble/ciphers": "^2.5.0",
-    "@noble/hashes": "^2.5.1",
     "@react-native-community/datetimepicker": "^9.2.1",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
@@ -57,7 +55,7 @@
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native|@noble|expo|@expo))"
+      "node_modules/(?!((jest-)?react-native|@react-native|expo|@expo))"
     ]
   },
   "description": "NiKo (നികോ): budget, accounts, investments, emergency fund and planned purchases in one app",

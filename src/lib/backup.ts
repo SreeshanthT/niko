@@ -48,3 +48,10 @@ export function makeCsv(data: Data): string {
   ].join(','));
   return ['Date,Type,Amount,Account,To account,Category,Investment,Planned item,Note', ...rows].join('\r\n');
 }
+
+/**
+ * The same letter can be typed as different bytes on iOS and Android, so it is
+ * normalised first. Hex keeps quotes and SQLCipher's raw-key syntax out of the SQL.
+ */
+export const passphrase = (password: string): string =>
+  [...new TextEncoder().encode(password.normalize('NFKC'))].map((b) => b.toString(16).padStart(2, '0')).join('');

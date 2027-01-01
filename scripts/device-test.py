@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 
 APK, OLD_DB = sys.argv[1:3]
 APP = 'io.github.sreeshantht.niko'
+PASSWORD = 'coconut-lamp-river'
 DATA = f'/data/data/{APP}'
 os.makedirs('screens', exist_ok=True)
 notes = []
@@ -30,13 +31,14 @@ def words(n):
 
 def says(n, text, exact=False):
     found = (n.get('text', ''), n.get('content-desc', ''))
-    return text in found if exact else any(text in f for f in found)
+    # Android may show dialog buttons in capitals.
+    return text.lower() in [f.lower() for f in found] if exact else any(text in f for f in found)
 
 
-def wait(text, seconds=40):
+def wait(text, seconds=40, exact=False):
     end = time.time() + seconds
     while time.time() < end:
-        hits = [n for n in nodes() if says(n, text)]
+        hits = [n for n in nodes() if says(n, text, exact)]
         if hits:
             return hits
         time.sleep(1)
@@ -92,16 +94,42 @@ def main():
     tap('Groceries', exact=True); tap('Save', exact=True); wait('₹76,500')
     notes.append('an entry saves')
 
-    # Encrypted backup, timed because key derivation is deliberately slow.
     tap('Settings', exact=True); tap('Back up', exact=True); wait('Password again')
-    tap('Password', exact=True, kind='EditText'); adb('shell', 'input', 'text', 'coconut-lamp-river')
-    tap('Password again', exact=True, kind='EditText'); adb('shell', 'input', 'text', 'coconut-lamp-river')
-    shot('3-backup'); tap('Back up', exact=True)
-    began, saved = time.time(), ''
-    while time.time() - began < 150 and '"data"' not in saved:
-        saved = adb('shell', f'cat {DATA}/cache/exports/*.json', check=False); time.sleep(0.5)
-    assert '"encrypted":1' in saved and 'Old savings' not in saved, f'backup is not encrypted: {saved[:80]!r}'
-    notes.append(f'encrypted backup written in {time.time() - began:.0f} s'); time.sleep(2); shot('4-share')
+    tap('Password', exact=True, kind='EditText'); adb('shell', 'input', 'text', PASSWORD)
+    tap('Password again', exact=True, kind='EditText'); adb('shell', 'input', 'text', PASSWORD)
+    shot('3-backup'); began = time.time(); tap('Back up', exact=True)
+    name = ''
+    while time.time() - began < 60 and not name.endswith('.niko'):
+        name = adb('shell', f'ls {DATA}/cache/exports', check=False).strip()
+    assert name.endswith('.niko'), f'no backup file: {name!r}'
+    time.sleep(2); shot('4-share')
+    subprocess.run(['adb', 'pull', f'{DATA}/cache/exports/{name}', 'made.niko'], check=True, capture_output=True)
+    made = open('made.niko', 'rb').read()
+    assert len(made) > 4096 and not made.startswith(b'SQLite') and b'Old savings' not in made, 'the backup is not encrypted'
+    assert not [f for f in files() if f.startswith('backup-work')], f'a working copy was left behind: {files()}'
+    notes.append(f'encrypted backup ready within {time.time() - began:.0f} s')
+
+    # Restore it the way a person would, through the system file picker.
+    adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
+    adb('push', 'made.niko', '/sdcard/Download/made.niko')
+    adb('shell', 'content', 'call', '--uri', 'content://media', '--method', 'scan_volume', '--arg', 'external_primary', check=False)
+    adb('shell', 'am', 'force-stop', APP); launch(); wait('₹76,500', 60)
+    tap('Add an entry', exact=True); wait('Add entry'); adb('shell', 'input', 'text', '500')
+    tap('Groceries', exact=True); tap('Save', exact=True); wait('₹76,000')
+    tap('Settings', exact=True); tap('Restore a backup', exact=True); tap('Choose backup file', exact=True)
+    time.sleep(3)
+    if not [n for n in nodes() if says(n, 'made.niko')]:
+        tap('Show roots', exact=True); tap('Downloads', exact=True)
+    shot('5-picker'); tap('made.niko'); wait('Backup password')
+    tap('Backup password', exact=True, kind='EditText'); adb('shell', 'input', 'text', 'not-the-password')
+    tap('Restore', exact=True); wait('Wrong password'); tap('OK')
+    tap('Backup password', exact=True, kind='EditText')
+    adb('shell', 'input', 'keyevent', 'MOVE_END')
+    adb('shell', 'input', 'keyevent', *['DEL'] * 20)
+    adb('shell', 'input', 'text', PASSWORD); tap('Restore', exact=True)
+    wait('Replace everything'); shot('6-restore'); tap('REPLACE', exact=True); wait('Backup restored')
+    adb('shell', 'am', 'force-stop', APP); launch(); wait('₹76,500', 60)
+    notes.append('wrong password refused, right password restores the data')
 
     asked = re.findall(r'^\s+(android\.permission\.\w+)', adb('shell', 'dumpsys', 'package', APP).split('requested permissions:')[1].split('install permissions:')[0], re.M)
     notes.append('permissions: ' + ', '.join(p.split('.')[-1] for p in asked))
