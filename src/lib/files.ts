@@ -57,7 +57,7 @@ export async function pickBackup(): Promise<Picked | null> {
   const copy = new File(asset.uri); // the picker's own copy, not the original
   try {
     if ((asset.size ?? copy.size ?? 0) > MAX_BACKUP_BYTES) throw new Error('This file is too large to be a NiKo backup.');
-    if ((await copy.slice(0, 1).arrayBuffer().then((b) => new Uint8Array(b)[0])) === 0x7b /* { */) return { text: await copy.text() };
+    if ((await copy.bytes())[0] === 0x7b /* { */) return { text: await copy.text() };
     const sealed = new File(emptyFolder('imports'), 'backup.niko');
     await copy.copy(sealed);
     return { sealed };
