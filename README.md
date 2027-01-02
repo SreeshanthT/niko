@@ -15,7 +15,7 @@ The screenshots use made-up figures. Scope, rules and roadmap are in [docs/PLAN.
 
 ## Try it
 
-**Android:** open the latest run under [Actions](../../actions/workflows/build.yml), download `NiKo-android`, unzip it and install the APK. It is signed with a public test key, so it is for testing only and not for the Play Store.
+**Android:** [download NiKo.apk](../../releases/latest/download/NiKo.apk) on the phone and open it. Every version is under [Releases](../../releases). The APK is signed with a public test key, so install it only from this repository.
 
 **iPhone, or Android without installing the APK:** install Expo Go, then run:
 
@@ -46,6 +46,10 @@ npm run web         # quick look in a browser
 To change the database, add a migration at the end of `MIGRATIONS` in `src/db/schema.ts`. Never edit one that has shipped.
 
 `npx expo run:android` needs the internet permission to reach your computer. Remove it from `blockedPermissions` in `app.json` while you use that command.
+
+## Release a version
+
+Raise `version` and `android.versionCode` in `app.json`, write `docs/releases/v<version>.md`, and push to `main`. When every check passes, the APK is published under Releases.
 
 ## Security
 

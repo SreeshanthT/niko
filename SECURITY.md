@@ -13,7 +13,7 @@
 
 - CSV exports are ordinary spreadsheet files.
 - Expo Go cannot encrypt the database. Use it only with made-up figures.
-- The APK from GitHub Actions is signed with a public test key, so it does not prove who built it. Install it only from this repository.
+- The APK under Releases is signed with a public test key, so it does not prove who built it. Install it only from this repository.
 - A phone that is rooted, or unlocked in someone else's hands with app lock off, can show everything.
 - A forgotten backup password cannot be recovered.
 

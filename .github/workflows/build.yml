@@ -91,3 +91,30 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: device-test-screens, path: screens, if-no-files-found: ignore }
+
+  # Each new version in app.json becomes one release. A published version is never replaced.
+  release:
+    needs: android
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: NiKo-android }
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="v$(jq -r .expo.version app.json)"
+          if gh release view "$version" > /dev/null 2>&1; then
+            echo "$version is already published. Raise the version in app.json for a new release."
+            exit 0
+          fi
+          sha256sum NiKo.apk > NiKo.apk.sha256
+          notes="docs/releases/$version.md"
+          [ -f "$notes" ] || { echo "::error::Write $notes first"; exit 1; }
+          gh release create "$version" NiKo.apk NiKo.apk.sha256 --target "$GITHUB_SHA" --title "NiKo ${version#v}" --notes-file "$notes"
